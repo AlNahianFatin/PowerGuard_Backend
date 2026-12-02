@@ -1,8 +1,8 @@
-// MSYS_NO_PATHCONV=1 docker run -d --name powerguard-backend --network PowerGuard-bridge --env-file ./.env -e CHOKIDAR_USEPOLLING=1 -e CHOKIDAR_INTERVAL=300 -p 5000:5000 -v "$PWD:/app" -v PowerGuard-backend-node-modules:/app/node_modules -v PowerGuard-backend-logs:/app/logs -w /app powerguard-backend-dev sh -lc "CI=true npm install && npx prisma generate && npm dev"
+// MSYS_NO_PATHCONV=1 docker run -d --name PowerGuard-backend --network PowerGuard-bridge --env-file ./.env -e CHOKIDAR_USEPOLLING=1 -e CHOKIDAR_INTERVAL=300 -p 5000:5000 -v "$PWD:/app" -v PowerGuard-backend-node-modules:/app/node_modules -v PowerGuard-backend-logs:/app/logs -w /app powerguard-backend-dev sh -lc "CI=true npm install && npx prisma generate && npm dev"
 
 MSYS_NO_PATHCONV=1 -> Prevents Git Bash/MSYS from automatically converting Unix-style paths into Windows paths.
 -d -> Runs the container in the background (detached mode).
---name -> powerguard-backend	Assigns the container the name powerguard-backend.
+--name -> PowerGuard-backend	Assigns the container the name PowerGuard-backend.
 --network PowerGuard-bridge	-> Connects the container to your existing Docker network.
 --env-file ./.env -> Loads environment variables from the .env file in your current directory.
 -e CHOKIDAR_USEPOLLING=1 -> Enables polling so Chokidar can detect file changes reliably through Docker volume mounts.

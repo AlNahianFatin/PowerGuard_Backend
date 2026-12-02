@@ -24,7 +24,7 @@ bunx prisma migrate dev
 docker build -t powerguard-backend-dev ./
 
 // running backend container with binding volumes and monitoring (use Git Bash)
-MSYS_NO_PATHCONV=1 docker run -d --name powerguard-backend --network PowerGuard-bridge --env-file ./.env -e CHOKIDAR_USEPOLLING=1 -e CHOKIDAR_INTERVAL=300 -p 5000:5000 -v "$PWD:/app" -v PowerGuard-backend-node-modules:/app/node_modules -v PowerGuard-backend-logs:/app/logs -w /app powerguard-backend-dev sh -lc "CI=true npm install && npx prisma generate && npm run dev"
+MSYS_NO_PATHCONV=1 docker run -d --name PowerGuard-backend --network PowerGuard-bridge --env-file ./.env -e CHOKIDAR_USEPOLLING=1 -e CHOKIDAR_INTERVAL=300 -p 5000:5000 -v "$PWD:/app" -v PowerGuard-backend-node-modules:/app/node_modules -v PowerGuard-backend-logs:/app/logs -w /app powerguard-backend-dev sh -lc "CI=true npm install && npx prisma generate && npm run dev"
 
 
 
