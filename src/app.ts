@@ -22,6 +22,7 @@ import { SubstationRoutes } from "./app/module/substation/substation.route";
 import { FeederRoutes } from "./app/module/feeder/feeder.route";
 import { AreaRoutes } from "./app/module/area/area.route";
 import { RequestRoutes } from "./app/module/request/request.route";
+import { requestLogger } from "./app/middleware/requestLogger";
 
 const app: Application = express();
 
@@ -38,6 +39,8 @@ app.use(express.urlencoded({ extended: true }));
 // Middleware to parse JSON bodies
 app.use(express.json());
 app.use(cookieParser());
+
+app.use(requestLogger);
 
 app.use("/api/v1/auth", AuthRoutes);
 app.use("/api/v1/user", UserRoutes);
