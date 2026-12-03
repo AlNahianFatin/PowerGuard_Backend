@@ -10,9 +10,6 @@ docker volume create PowerGuard-backend-logs
 //volume for backend node modules: keeps server dependencies inside container volume
 docker volume create PowerGuard-backend-node-modules
 
-//volume for frontend node modules: keeps client dependencies inside container volume
-docker volume create PowerGuard-frontend-node-modules
-
 // postgresql container
 docker run -d --name PowerGuard-db --network PowerGuard-bridge -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=PowerGuard -p 5433:5432 -v PowerGuard-postgres-data:/var/lib/postgresql/data postgres:16-alpine
 
@@ -30,7 +27,7 @@ MSYS_NO_PATHCONV=1 docker run -d --name PowerGuard-backend --network PowerGuard-
 docker tag postgres:16-alpine alnahianfatin/powerguard-db:16-alpine
 docker push alnahianfatin/powerguard-db:16-alpine
 
-// pushing backend image to dockerhub
+// pushing backend image to dockerhub (Docker tagging does not create another copy of the image. It creates another reference to the same image. This is required because Docker Hub identifies repositories using this naming convention. Docker generally interprets the image as belonging to the default library namespace: `docker.io/library/powerguard-backend-dev:latest`. That namespace is reserved for official Docker images only.)
 docker tag powerguard-backend-dev:latest alnahianfatin/powerguard-backend-dev:latest
 docker push alnahianfatin/powerguard-backend-dev:latest
 
