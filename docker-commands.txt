@@ -26,7 +26,13 @@ docker build -t powerguard-backend-dev ./
 // running backend container with binding volumes and monitoring (use Git Bash)
 MSYS_NO_PATHCONV=1 docker run -d --name PowerGuard-backend --network PowerGuard-bridge --env-file ./.env -e CHOKIDAR_USEPOLLING=1 -e CHOKIDAR_INTERVAL=300 -p 5000:5000 -v "$PWD:/app" -v PowerGuard-backend-node-modules:/app/node_modules -v PowerGuard-backend-logs:/app/logs -w /app powerguard-backend-dev sh -lc "CI=true npm install && npx prisma generate && npm run dev"
 
+// pushing db image to dockerhub (Docker tagging does not create another copy of the image. It creates another reference to the same image. This is required because Docker Hub identifies repositories using this naming convention. Docker generally interprets the image as belonging to the default library namespace: `docker.io/library/powerguard-backend-dev:latest`. That namespace is reserved for official Docker images only.)
+docker tag postgres:16-alpine alnahianfatin/powerguard-db:16-alpine
+docker push alnahianfatin/powerguard-db:16-alpine
 
+// pushing backend image to dockerhub
+docker tag powerguard-backend-dev:latest alnahianfatin/powerguard-backend-dev:latest
+docker push alnahianfatin/powerguard-backend-dev:latest
 
 
 
