@@ -1,0 +1,5 @@
+// running the docker compose in detached mode
+docker compose up -d
+
+// stopping the docker compose
+docker compose down

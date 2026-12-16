@@ -1,0 +1,177 @@
+# services:
+#   powerguard-db:
+#     image: postgres:16-alpine
+#     container_name: PowerGuard-db
+#     ports:
+#       - "55432:5432"
+#     networks:
+#       - PowerGuard-bridge
+#     environment:
+#       - POSTGRES_USER=postgres
+#       - POSTGRES_PASSWORD=12345
+#       - POSTGRES_DB=PowerGuard
+#     volumes:
+#       - PowerGuard-postgres-data:/var/lib/postgresql/data
+#     restart: always
+#     healthcheck:
+#       test: ["CMD-SHELL", "pg_isready -U postgres -d PowerGuard"]
+#       interval: 5s
+#       timeout: 5s
+#       retries: 10
+#       start_period: 10s
+
+#   powerguard-backend:
+#     container_name: PowerGuard-backend
+#     build:
+#       context: ./
+#       dockerfile: Dockerfile
+#     restart: unless-stopped
+#     depends_on:
+#       powerguard-db:
+#         condition: service_healthy
+#     networks:
+#       - PowerGuard-bridge
+#     env_file:
+#       - ./.env.docker.dev
+#     environment:
+#       CHOKIDAR_USEPOLLING: "1"
+#       CHOKIDAR_INTERVAL: "300"
+#     ports:
+#       - "5000:5000"
+#     working_dir: /app
+#     volumes:
+#       - ./:/app
+#       - PowerGuard-backend-node-modules:/app/node_modules
+#       - PowerGuard-backend-logs:/app/logs
+#     command: sh -lc "npm ci && npx prisma generate && npx prisma migrate deploy && npm run dev"
+
+# networks:
+#   PowerGuard-bridge:
+#     driver: bridge
+
+# volumes:
+#   PowerGuard-postgres-data:
+#   PowerGuard-backend-node-modules:
+#   PowerGuard-backend-logs:
+
+# Explicitly sets the Docker Compose project name.
+# Prevents Compose from generating a project name based on the directory name.
+name: powerguard-backend
+
+# Defines all containers/services required by the backend project.
+services:
+  # --------------------------------------------------
+  # PostgreSQL DATABASE SERVICE
+  # --------------------------------------------------
+  powerguard-db:
+    # Downloads and uses the official PostgreSQL 16 Alpine image.
+    image: postgres:16-alpine
+    # Sets a fixed container name instead of generating one automatically.
+    container_name: powerguard-db
+    # Maps Windows host port 5432 to PostgreSQL container port 5433.
+    # Access from Windows: localhost:5432
+    # Access from another container: powerguard-db:5433
+    ports:
+      - "5432:5433"
+    # Connects PostgreSQL to the shared PowerGuard Docker network.
+    networks:
+      - PowerGuard-bridge
+    # Defines PostgreSQL initialization credentials and database name.
+    # These values are applied when the database volume is initialized for the first time.
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "12345"
+      POSTGRES_DB: PowerGuard
+    # Persists PostgreSQL database files even after container recreation.
+    volumes:
+      - PowerGuard-postgres-data:/var/lib/postgresql/data
+    # Automatically restarts the database container when it stops.
+    restart: always
+    # Checks whether PostgreSQL is ready to accept connections.
+    healthcheck:
+      # Runs pg_isready to verify database availability.
+      test: ["CMD-SHELL", "pg_isready -U postgres -d PowerGuard"]
+      # Runs the health check every 5 seconds.
+      interval: 5s
+      # Waits up to 5 seconds for each health check.
+      timeout: 5s
+      # Retries the health check up to 10 times before marking it unhealthy.
+      retries: 10
+      # Gives PostgreSQL 10 seconds to initialize before health checks begin.
+      start_period: 10s
+
+  # --------------------------------------------------
+  # BACKEND API SERVICE
+  # --------------------------------------------------
+  powerguard-backend:
+    # Defines the explicit local Docker image name and tag.
+    image: powerguard-backend:dev
+    # Sets a fixed backend container name.
+    container_name: powerguard-backend
+    # Builds the backend image using the Dockerfile in the repository root.
+    build:
+      # Uses the current repository directory as the build context.
+      context: ./
+      # Specifies the Dockerfile used to build the backend image.
+      dockerfile: Dockerfile
+    # Restarts the backend unless it has been explicitly stopped.
+    restart: unless-stopped
+    # Starts the backend only after PostgreSQL passes its health check.
+    depends_on:
+      powerguard-db:
+        condition: service_healthy
+    # Connects the backend to the shared PowerGuard Docker network.
+    networks:
+      - PowerGuard-bridge
+    # Loads environment variables from the Docker development environment file.
+    env_file:
+      - ./.env.docker.dev
+    # Configures environment variables used for file-change detection.
+    environment:
+      # Enables Chokidar polling for file changes inside Docker.
+      CHOKIDAR_USEPOLLING: "1"
+      # Checks for file changes every 300 milliseconds.
+      CHOKIDAR_INTERVAL: "300"
+    # Maps Windows host port 5000 to backend container port 5000.
+    ports:
+      - "5000:5000"
+    # Sets the working directory inside the backend container.
+    working_dir: /app
+    # Mounts the backend repository into the container.
+    # Keeps node_modules in a separate Docker volume to avoid Windows/Linux dependency conflicts.
+    # Persists backend logs independently of the container lifecycle.
+    volumes:
+      - ./:/app
+      - PowerGuard-backend-node-modules:/app/node_modules
+      - PowerGuard-backend-logs:/app/logs
+    # Executes the backend initialization commands sequentially.
+    command: >
+      sh -lc "npm ci &&
+      npx prisma generate &&
+      npx prisma migrate deploy &&
+      npm run dev"
+
+# --------------------------------------------------
+# DOCKER NETWORK CONFIGURATION
+# --------------------------------------------------
+networks:
+  # Defines the shared network used by the backend and database.
+  PowerGuard-bridge:
+    # Explicitly sets the network name to prevent Compose project prefixes.
+    name: PowerGuard-bridge
+    # Creates a bridge network for container-to-container communication.
+    driver: bridge
+
+# --------------------------------------------------
+# DOCKER VOLUME CONFIGURATION
+# --------------------------------------------------
+volumes:
+  # Persists PostgreSQL database files.
+  PowerGuard-postgres-data:
+    name: PowerGuard-postgres-data
+  # Stores backend Node.js dependencies separately from Windows files.
+  PowerGuard-backend-node-modules:
+    name: PowerGuard-backend-node-modules
+  # Persists backend application logs.
+  PowerGuard-backend-logs:
+    name: PowerGuard-backend-logs
