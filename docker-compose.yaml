@@ -1,59 +1,3 @@
-# services:
-#   powerguard-db:
-#     image: postgres:16-alpine
-#     container_name: PowerGuard-db
-#     ports:
-#       - "55432:5432"
-#     networks:
-#       - PowerGuard-bridge
-#     environment:
-#       - POSTGRES_USER=postgres
-#       - POSTGRES_PASSWORD=12345
-#       - POSTGRES_DB=PowerGuard
-#     volumes:
-#       - PowerGuard-postgres-data:/var/lib/postgresql/data
-#     restart: always
-#     healthcheck:
-#       test: ["CMD-SHELL", "pg_isready -U postgres -d PowerGuard"]
-#       interval: 5s
-#       timeout: 5s
-#       retries: 10
-#       start_period: 10s
-
-#   powerguard-backend:
-#     container_name: PowerGuard-backend
-#     build:
-#       context: ./
-#       dockerfile: Dockerfile
-#     restart: unless-stopped
-#     depends_on:
-#       powerguard-db:
-#         condition: service_healthy
-#     networks:
-#       - PowerGuard-bridge
-#     env_file:
-#       - ./.env.docker.dev
-#     environment:
-#       CHOKIDAR_USEPOLLING: "1"
-#       CHOKIDAR_INTERVAL: "300"
-#     ports:
-#       - "5000:5000"
-#     working_dir: /app
-#     volumes:
-#       - ./:/app
-#       - PowerGuard-backend-node-modules:/app/node_modules
-#       - PowerGuard-backend-logs:/app/logs
-#     command: sh -lc "npm ci && npx prisma generate && npx prisma migrate deploy && npm run dev"
-
-# networks:
-#   PowerGuard-bridge:
-#     driver: bridge
-
-# volumes:
-#   PowerGuard-postgres-data:
-#   PowerGuard-backend-node-modules:
-#   PowerGuard-backend-logs:
-
 # Explicitly sets the Docker Compose project name.
 # Prevents Compose from generating a project name based on the directory name.
 name: powerguard-backend
@@ -100,26 +44,63 @@ services:
       # Gives PostgreSQL 10 seconds to initialize before health checks begin.
       start_period: 10s
 
+    # --------------------------------------------------
+  # ONE-TIME DATABASE MIGRATION
   # --------------------------------------------------
-  # BACKEND API SERVICE
+
+  powerguard-migrate:
+    image: powerguard-backend:dev
+    container_name: powerguard-migrate
+
+    build:
+      context: ./
+      dockerfile: Dockerfile
+
+    networks:
+      - PowerGuard-bridge
+
+    env_file:
+      - ./.env.docker.dev
+
+    working_dir: /app
+
+    depends_on:
+      powerguard-db:
+        condition: service_healthy
+
+    volumes:
+      - ./:/app
+      - PowerGuard-migration-node-modules:/app/node_modules
+
+    command: >
+      sh -lc "npm ci &&
+      npx prisma generate &&
+      npx prisma migrate deploy"
+
+    restart: "no"
+
   # --------------------------------------------------
-  powerguard-backend:
+  # BACKEND API SERVICES
+  # --------------------------------------------------
+  powerguard-backend1:
     # Defines the explicit local Docker image name and tag.
     image: powerguard-backend:dev
     # Sets a fixed backend container name.
-    container_name: powerguard-backend
-    # Builds the backend image using the Dockerfile in the repository root.
-    build:
-      # Uses the current repository directory as the build context.
-      context: ./
-      # Specifies the Dockerfile used to build the backend image.
-      dockerfile: Dockerfile
+    container_name: powerguard-backend1
+    # # Builds the backend image using the Dockerfile in the repository root.
+    # build:
+    #   # Uses the current repository directory as the build context.
+    #   context: ./
+    #   # Specifies the Dockerfile used to build the backend image.
+    #   dockerfile: Dockerfile
     # Restarts the backend unless it has been explicitly stopped.
     restart: unless-stopped
     # Starts the backend only after PostgreSQL passes its health check.
     depends_on:
-      powerguard-db:
-        condition: service_healthy
+      # powerguard-db:
+      #   condition: service_healthy
+      powerguard-migrate:
+        condition: service_completed_successfully
     # Connects the backend to the shared PowerGuard Docker network.
     networks:
       - PowerGuard-bridge
@@ -132,9 +113,10 @@ services:
       CHOKIDAR_USEPOLLING: "1"
       # Checks for file changes every 300 milliseconds.
       CHOKIDAR_INTERVAL: "300"
-    # Maps Windows host port 5000 to backend container port 5000.
-    ports:
-      - "5000:5000"
+      INSTANCE_NAME: powerguard-backend1
+    # # Maps Windows host port 5000 to backend container port 5000.
+    # ports:
+    #   - "5000:5000"
     # Sets the working directory inside the backend container.
     working_dir: /app
     # Mounts the backend repository into the container.
@@ -142,14 +124,128 @@ services:
     # Persists backend logs independently of the container lifecycle.
     volumes:
       - ./:/app
-      - PowerGuard-backend-node-modules:/app/node_modules
+      - PowerGuard-backend1-node-modules:/app/node_modules
       - PowerGuard-backend-logs:/app/logs
     # Executes the backend initialization commands sequentially.
     command: >
       sh -lc "npm ci &&
       npx prisma generate &&
-      npx prisma migrate deploy &&
       npm run dev"
+
+  powerguard-backend2:
+    # Defines the explicit local Docker image name and tag.
+    image: powerguard-backend:dev
+    # Sets a fixed backend container name.
+    container_name: powerguard-backend2
+    # # Builds the backend image using the Dockerfile in the repository root.
+    # build:
+    #   # Uses the current repository directory as the build context.
+    #   context: ./
+    #   # Specifies the Dockerfile used to build the backend image.
+    #   dockerfile: Dockerfile
+    # Restarts the backend unless it has been explicitly stopped.
+    restart: unless-stopped
+    # Starts the backend only after PostgreSQL passes its health check.
+    depends_on:
+      # powerguard-db:
+      #   condition: service_healthy
+      powerguard-migrate:
+        condition: service_completed_successfully
+    # Connects the backend to the shared PowerGuard Docker network.
+    networks:
+      - PowerGuard-bridge
+    # Loads environment variables from the Docker development environment file.
+    env_file:
+      - ./.env.docker.dev
+    # Configures environment variables used for file-change detection.
+    environment:
+      # Enables Chokidar polling for file changes inside Docker.
+      CHOKIDAR_USEPOLLING: "1"
+      # Checks for file changes every 300 milliseconds.
+      CHOKIDAR_INTERVAL: "300"
+      INSTANCE_NAME: powerguard-backend2
+    # # Maps Windows host port 5000 to backend container port 5000.
+    # ports:
+    #   - "5000:5000"
+    # Sets the working directory inside the backend container.
+    working_dir: /app
+    # Mounts the backend repository into the container.
+    # Keeps node_modules in a separate Docker volume to avoid Windows/Linux dependency conflicts.
+    # Persists backend logs independently of the container lifecycle.
+    volumes:
+      - ./:/app
+      - PowerGuard-backend2-node-modules:/app/node_modules
+      - PowerGuard-backend-logs:/app/logs
+    # Executes the backend initialization commands sequentially.
+    command: >
+      sh -lc "npm ci &&
+      npx prisma generate &&
+      npm run dev"
+
+  powerguard-backend3:
+    # Defines the explicit local Docker image name and tag.
+    image: powerguard-backend:dev
+    # Sets a fixed backend container name.
+    container_name: powerguard-backend3
+    # # Builds the backend image using the Dockerfile in the repository root.
+    # build:
+    #   # Uses the current repository directory as the build context.
+    #   context: ./
+    #   # Specifies the Dockerfile used to build the backend image.
+    #   dockerfile: Dockerfile
+    # Restarts the backend unless it has been explicitly stopped.
+    restart: unless-stopped
+    # Starts the backend only after PostgreSQL passes its health check.
+    depends_on:
+      # powerguard-db:
+      #   condition: service_healthy
+      powerguard-migrate:
+        condition: service_completed_successfully
+    # Connects the backend to the shared PowerGuard Docker network.
+    networks:
+      - PowerGuard-bridge
+    # Loads environment variables from the Docker development environment file.
+    env_file:
+      - ./.env.docker.dev
+    # Configures environment variables used for file-change detection.
+    environment:
+      # Enables Chokidar polling for file changes inside Docker.
+      CHOKIDAR_USEPOLLING: "1"
+      # Checks for file changes every 300 milliseconds.
+      CHOKIDAR_INTERVAL: "300"
+      INSTANCE_NAME: powerguard-backend3
+    # # Maps Windows host port 5000 to backend container port 5000.
+    # ports:
+    #   - "5000:5000"
+    # Sets the working directory inside the backend container.
+    working_dir: /app
+    # Mounts the backend repository into the container.
+    # Keeps node_modules in a separate Docker volume to avoid Windows/Linux dependency conflicts.
+    # Persists backend logs independently of the container lifecycle.
+    volumes:
+      - ./:/app
+      - PowerGuard-backend3-node-modules:/app/node_modules
+      - PowerGuard-backend-logs:/app/logs
+    # Executes the backend initialization commands sequentially.
+    command: >
+      sh -lc "npm ci &&
+      npx prisma generate &&
+      npm run dev"
+
+  nginx:
+    image: nginx:latest
+    container_name: powerguard-nginx
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+    depends_on:
+      - powerguard-backend1
+      - powerguard-backend2
+      - powerguard-backend3
+    networks:
+      - PowerGuard-bridge
 
 # --------------------------------------------------
 # DOCKER NETWORK CONFIGURATION
@@ -169,9 +265,15 @@ volumes:
   # Persists PostgreSQL database files.
   PowerGuard-postgres-data:
     name: PowerGuard-postgres-data
+  PowerGuard-migration-node-modules:
+    name: PowerGuard-migration-node-modules
   # Stores backend Node.js dependencies separately from Windows files.
-  PowerGuard-backend-node-modules:
-    name: PowerGuard-backend-node-modules
+  PowerGuard-backend1-node-modules:
+    name: PowerGuard-backend1-node-modules
+  PowerGuard-backend2-node-modules:
+    name: PowerGuard-backend2-node-modules
+  PowerGuard-backend3-node-modules:
+    name: PowerGuard-backend3-node-modules
   # Persists backend application logs.
   PowerGuard-backend-logs:
     name: PowerGuard-backend-logs

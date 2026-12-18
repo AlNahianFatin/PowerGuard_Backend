@@ -14,8 +14,11 @@ import {
 	seedTesterOperator,
 	seedTesterTechnician,
 } from "./app/utils/seed";
+import os from "os";
 
 const PORT = config.port;
+
+const INSTANCE = process.env.INSTANCE_NAME || os.hostname();
 
 const main = async () => {
 	try {
@@ -39,7 +42,7 @@ const main = async () => {
 		await updateCompletedSchedules();
 
 		app.listen(PORT, () => {
-			console.log(`Server is running on port ${PORT}`);
+			console.log(`Server is running on port ${PORT} - ${INSTANCE}`);
 		});
 	} catch (error) {
 		console.error("Error starting the server:", error);
