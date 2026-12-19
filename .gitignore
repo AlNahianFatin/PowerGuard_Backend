@@ -15,3 +15,5 @@ pnpm-workspace.yaml
 .vercel
 .env*
 logs
+
+*.zip

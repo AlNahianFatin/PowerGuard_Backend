@@ -3,3 +3,9 @@ docker compose up -d
 
 // stopping the docker compose
 docker compose down
+
+// building multi-stage docker compose 
+docker build -t powerguard-backend:prod ./
+docker compose -f docker-compose.prod.yaml up -d 
+
+docker compose -f docker-compose.prod.yaml down

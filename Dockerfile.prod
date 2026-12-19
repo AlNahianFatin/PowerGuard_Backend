@@ -1,0 +1,113 @@
+# # For pnpm:
+# FROM node:22-alpine AS base
+
+# WORKDIR /app
+
+# RUN corepack enable && corepack prepare pnpm@10.20.0 --activate
+
+# FROM base AS deps
+
+# COPY package.json pnpm-lock.yaml ./
+# RUN pnpm install --frozen-lockfile
+
+# FROM deps AS builder
+
+# COPY . .
+# RUN pnpm build
+# RUN pnpm prune --prod
+
+# FROM base AS runner
+
+# ENV NODE_ENV=production
+
+# RUN npm install -g tsx@4.21.0
+
+# COPY --from=builder /app/package.json /app/pnpm-lock.yaml ./
+# COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
+# COPY --from=builder /app/node_modules ./node_modules
+# COPY --from=builder /app/dist ./dist
+# COPY --from=builder /app/prisma ./prisma
+
+# EXPOSE 5000
+
+# CMD ["sh", "-c", "pnpm exec prisma generate && tsx dist/server.js"]
+
+
+# For npm:
+FROM node:22-alpine AS base
+
+WORKDIR /app
+
+FROM base AS deps
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# Generate the Prisma client at build time (the bundle imports src/generated), then build.
+# prisma.config.ts reads DATABASE_URL via env(); a dummy value is enough for generate.
+FROM deps AS builder
+
+COPY . .
+RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" npx prisma generate
+RUN npm run build
+
+# Production-only node_modules PLUS the Prisma CLI. prisma is a devDependency, so a
+# plain prune would remove it; keeping it lets this same image run
+# `prisma migrate deploy` (used by the powerguard-migrate container).
+FROM deps AS prod-deps
+
+RUN PRISMA_VERSION="$(node -p "(require('./package.json').devDependencies || {}).prisma || (require('./package.json').dependencies || {}).prisma")" \
+    && npm prune --omit=dev \
+    && npm install --omit=dev --no-save --no-package-lock --ignore-scripts "prisma@${PRISMA_VERSION}"
+
+# Single production image used by the 3 backends AND the one-shot migrate job.
+FROM base AS runner
+
+ENV NODE_ENV=production
+
+RUN npm install -g tsx@4.21.0
+
+COPY --from=builder /app/package.json ./
+COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
+COPY --from=builder /app/prisma ./prisma
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=builder /app/dist ./dist
+
+EXPOSE 5000
+
+# Prisma client is generated and bundled into dist at build time (builder stage).
+# Default: run the API. powerguard-migrate overrides this with `prisma migrate deploy`.
+CMD ["tsx", "dist/server.js"]
+
+
+# # For bun:
+# FROM oven/bun:1.3.5-alpine AS base
+
+# WORKDIR /app
+
+# FROM base AS deps
+
+# COPY package.json bun.lock ./
+# RUN bun install --frozen-lockfile
+
+# FROM deps AS builder
+
+# COPY . .
+# RUN bun run build
+# RUN bun install --production --frozen-lockfile
+
+# FROM base AS runner
+
+# ENV NODE_ENV=production
+
+# RUN bun add --global tsx@4.21.0
+
+# COPY --from=builder /app/package.json ./
+# COPY --from=builder /app/node_modules ./node_modules
+# COPY --from=builder /app/dist ./dist
+# COPY --from=builder /app/prisma ./prisma
+# COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
+
+# EXPOSE 5000
+
+# CMD ["sh", "-c", "bunx prisma generate && tsx dist/server.js"]
