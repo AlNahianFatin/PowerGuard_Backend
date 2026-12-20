@@ -13,7 +13,7 @@
 name: powerguard-backend
 
 x-backend-image: &backend-image
-  image: powerguard-backend:prod
+  image: ${BACKEND_IMAGE:-powerguard-backend:prod}
   build:
     context: .
     dockerfile: Dockerfile.prod
